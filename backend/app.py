@@ -23,12 +23,13 @@ MAX_IMAGE_BYTES = 12 * 1024 * 1024
 app = FastAPI(title="Smoking Detection API", description="API analisis indikasi aktivitas merokok di dalam ruangan berdasarkan deteksi manusia dan asap.")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_origins=["*"],
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
 model: YOLO | None = None
+latest_stream_frame: dict | None = None
 
 
 def load_model() -> YOLO:
@@ -59,8 +60,15 @@ def health() -> dict:
     }
 
 
+@app.get("/api/stream/latest")
+def stream_latest() -> dict:
+    return latest_stream_frame or {"status": "waiting"}
+
+
+@app.post("/api/stream/frame")
 @app.post("/api/detect")
 async def detect(file: UploadFile = File(...)) -> dict:
+    global latest_stream_frame
     global model
     if model is None:
         try:
@@ -113,6 +121,9 @@ async def detect(file: UploadFile = File(...)) -> dict:
         "Person": counts["person"],
         "Smoke": counts["smoke"],
     }
-    return {"filename": file.filename, "image": {"width": image.width, "height": image.height},
+    response = {"filename": file.filename, "image": {"width": image.width, "height": image.height},
             "counts": counts, "display_counts": display_counts, "detections": detections, "confidence_thresholds": CONFIDENCE_THRESHOLDS, "processing_time_ms": elapsed_ms,
             "annotated_image": encoded_image}
+    if file.filename == "stream-frame.jpg":
+        latest_stream_frame = {"status": "live", **response, "updated_at": time.time()}
+    return response

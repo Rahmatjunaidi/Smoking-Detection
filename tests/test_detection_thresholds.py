@@ -31,6 +31,26 @@ class FakeModel:
 
 
 class DetectionThresholdTests(unittest.TestCase):
+    def test_stream_frame_endpoint_uses_the_existing_detection_pipeline(self):
+        fake_model = FakeModel()
+        image_bytes = io.BytesIO()
+        Image.new("RGB", (48, 48)).save(image_bytes, format="JPEG")
+
+        original_model = detection_app.model
+        try:
+            with TestClient(detection_app.app) as client:
+                detection_app.model = fake_model
+                response = client.post(
+                    "/api/stream/frame",
+                    files={"file": ("stream-frame.jpg", image_bytes.getvalue(), "image/jpeg")},
+                )
+        finally:
+            detection_app.model = original_model
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["counts"], {"person": 1, "smoke": 1, "cigarette": 1})
+        self.assertEqual(response.json()["filename"], "stream-frame.jpg")
+
     def test_detect_applies_class_thresholds_before_returning_results(self):
         fake_model = FakeModel()
         image_bytes = io.BytesIO()

@@ -7,7 +7,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger'
 import { ALERT_LEVELS, createAlertTracker, loadAlertHistory, normalizeDetectionClass, saveAlertHistory } from './alertLogic'
 import './styles.css'
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+const API_URL = import.meta.env.VITE_API_URL || `${window.location.protocol}//${window.location.hostname}:8000`
 const displayClass = (name) => name === 'person' ? 'Person' : ['smoke', 'smoking'].includes(String(name).toLowerCase()) ? 'Smoke' : name === 'cigarette' ? 'Cigarette' : name
 const evaluatedCameraColor = (alert, className, index, relatedIndexes, smokePending = false) => {
   const normalizedClass = normalizeDetectionClass({ class_name: className })
@@ -30,6 +30,8 @@ function App() {
   const [imageExpanded, setImageExpanded] = useState(false)
   const [inputMode, setInputMode] = useState('camera')
   const [cameraActive, setCameraActive] = useState(false)
+  const [streamResult, setStreamResult] = useState(null)
+  const [streamStatus, setStreamStatus] = useState('Menunggu video stream dari PC server.')
   const [cameraError, setCameraError] = useState('')
   const [cameraResult, setCameraResult] = useState(null)
   const [cameraStatus, setCameraStatus] = useState('Menunggu kamera.')
@@ -238,6 +240,27 @@ function App() {
   }, [cameraActive])
 
   useEffect(() => {
+    if (inputMode !== 'stream') return undefined
+    let stopped = false
+    let timer
+    const poll = async () => {
+      try {
+        const response = await fetch(`${API_URL}/api/stream/latest`)
+        const data = await response.json()
+        if (!stopped && data.status === 'live') {
+          setStreamResult(data)
+          setStreamStatus(`Stream aktif · ${data.processing_time_ms} ms · diperbarui ${new Date(data.updated_at * 1000).toLocaleTimeString()}`)
+        } else if (!stopped) setStreamStatus('Menunggu video stream dari PC server.')
+      } catch {
+        if (!stopped) setStreamStatus('Tidak dapat terhubung ke backend stream.')
+      }
+      if (!stopped) timer = window.setTimeout(poll, 500)
+    }
+    poll()
+    return () => { stopped = true; window.clearTimeout(timer) }
+  }, [inputMode])
+
+  useEffect(() => {
     if (!imageExpanded) return undefined
     const onKeyDown = (event) => {
       if (event.key === 'Escape') setImageExpanded(false)
@@ -316,10 +339,17 @@ function App() {
 
         <div className="input-mode-tabs" role="tablist" aria-label="Metode analisis">
           <button role="tab" aria-selected={inputMode === 'camera'} className={inputMode === 'camera' ? 'mode-tab active' : 'mode-tab'} onClick={() => { setInputMode('camera'); clearFile(); setCameraError('') }}>Kamera Langsung</button>
+          <button role="tab" aria-selected={inputMode === 'stream'} className={inputMode === 'stream' ? 'mode-tab active' : 'mode-tab'} onClick={() => { stopCamera(); setInputMode('stream'); clearFile() }}>Video Stream</button>
           <button role="tab" aria-selected={inputMode === 'upload'} className={inputMode === 'upload' ? 'mode-tab active' : 'mode-tab'} onClick={() => { stopCamera(); setInputMode('upload'); setCameraError('') }}>Unggah Gambar</button>
         </div>
 
-        {inputMode === 'upload' ? <div className="upload-area">
+        {inputMode === 'stream' ? <div className="upload-area camera-area">
+          <div className="section-topline"><div><span className="mono-label">01</span><h2>Video Stream</h2></div><span>{streamResult ? 'STREAM AKTIF' : 'MENUNGGU'}</span></div>
+          <div className="camera-card"><div className="camera-stage">
+            {streamResult?.annotated_image ? <img className="stream-preview" src={`data:image/jpeg;base64,${streamResult.annotated_image}`} alt="Frame video stream dengan hasil deteksi"/> : <p>Video akan tampil saat streamer lokal mengirim frame.</p>}
+          </div><aside className="camera-alert-panel"><div className="camera-alert-panel-heading"><span className="eyebrow">VIDEO STREAM</span><span className={`camera-live-indicator ${streamResult ? 'active' : ''}`}>{streamResult ? 'LIVE' : 'STANDBY'}</span></div><p role="status" aria-live="polite">{streamStatus}</p><div className="camera-alert-counts"><div><span>PERSON</span><strong>{streamResult?.counts.person ?? 0}</strong></div><div><span>CIGARETTE</span><strong>{streamResult?.counts.cigarette ?? 0}</strong></div><div><span>SMOKE</span><strong>{streamResult?.counts.smoke ?? 0}</strong></div></div></aside></div>
+          <p>Streamer di PC Ubuntu membaca video yang sudah disiapkan dan mengirim frame otomatis ke backend. Tidak perlu memilih atau mengunggah video dari halaman ini.</p>
+        </div> : inputMode === 'upload' ? <div className="upload-area">
           <div className="section-topline"><div><span className="mono-label">01</span><h2>Unggah Gambar</h2></div><span>JPG · JPEG · PNG · Maks. 12 MB</span></div>
           {!preview ? <div className={`dropzone ${dragging ? 'dragging' : ''}`} onDragOver={(e) => { e.preventDefault(); setDragging(true) }} onDragLeave={() => setDragging(false)} onDrop={onDrop} onClick={() => inputRef.current?.click()} role="button" tabIndex={0} onKeyDown={(e) => e.key === 'Enter' && inputRef.current?.click()}>
             <input ref={inputRef} type="file" accept="image/jpeg,image/png" hidden onChange={(e) => selectFile(e.target.files?.[0])}/>
@@ -333,7 +363,7 @@ function App() {
           </div>}
           {error && <p className="error-message" role="alert">{error}</p>}
           <div className="analysis-actions"><button className="button-primary" onClick={analyze} disabled={!file || busy}>{busy ? <><LoaderCircle size={15} className="spin"/> Sedang menganalisis gambar...</> : <>Analisis Gambar <ArrowRight size={15}/></>}</button>{busy && <span>Mohon tunggu, sistem sedang memproses gambar.</span>}</div>
-        </div> : <div className="upload-area camera-area">
+          </div> : <div className="upload-area camera-area">
           <div className="section-topline"><div><span className="mono-label">01</span><h2>Kamera Langsung</h2></div><span>{cameraActive ? 'ANALISIS AKTIF' : 'SIAP'}</span></div>
           <div className="camera-card">
           <div className="camera-stage">
