@@ -47,7 +47,7 @@ def load_model() -> YOLO:
 def startup() -> None:
     global model
     model = load_model()
-    model.predict(np.zeros((320, 320, 3), dtype=np.uint8), imgsz=320, conf=MIN_CONFIDENCE,
+    model.predict(np.zeros((640, 640, 3), dtype=np.uint8), imgsz=640, conf=MIN_CONFIDENCE,
                   agnostic_nms=False, verbose=False)
 
 
@@ -90,7 +90,7 @@ async def detect(file: UploadFile = File(...)) -> dict:
         # Ultralytics performs class-aware NMS (agnostic_nms=False), so boxes
         # from different classes cannot suppress each other. Use the lowest
         # threshold for candidate generation, then apply each class threshold.
-        result = model.predict(image, imgsz=320, conf=MIN_CONFIDENCE, agnostic_nms=False, verbose=False)[0]
+        result = model.predict(image, imgsz=640, conf=MIN_CONFIDENCE, agnostic_nms=False, verbose=False)[0]
     except Exception as exc:
         raise HTTPException(status_code=500, detail="Terjadi kesalahan saat melakukan deteksi.") from exc
     elapsed_ms = round((time.perf_counter() - started) * 1000, 1)

@@ -8,7 +8,7 @@ import cv2
 import requests
 
 
-def stream_video(video_path: Path, api_url: str, fps: float, loop: bool) -> None:
+def stream_video(video_path: Path, api_url: str, fps: float, loop: bool, max_width: int = 1920) -> None:
     interval = 1 / fps
     while True:
         capture = cv2.VideoCapture(str(video_path))
@@ -22,7 +22,7 @@ def stream_video(video_path: Path, api_url: str, fps: float, loop: bool) -> None
                 if not ok:
                     break
 
-                scale = min(1, 1280 / max(frame.shape[1], frame.shape[0]))
+                scale = min(1, max_width / max(frame.shape[1], frame.shape[0]))
                 if scale < 1:
                     frame = cv2.resize(frame, (round(frame.shape[1] * scale), round(frame.shape[0] * scale)))
                 encoded, jpeg = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 75])
@@ -54,13 +54,16 @@ def main() -> None:
     parser.add_argument("video", type=Path, help="Path video lokal yang sudah disiapkan")
     parser.add_argument("--api", default="http://127.0.0.1:8000", help="URL backend API")
     parser.add_argument("--fps", type=float, default=5, help="Frame per detik yang dikirim (default: 5)")
+    parser.add_argument("--width", type=int, default=1920, help="Batas resolusi sisi terpanjang (default: 1920)")
     parser.add_argument("--loop", action="store_true", help="Ulangi video setelah selesai")
     args = parser.parse_args()
     if not args.video.is_file():
         parser.error(f"File video tidak ditemukan: {args.video}")
     if args.fps <= 0 or args.fps > 30:
         parser.error("--fps harus lebih besar dari 0 dan maksimal 30")
-    stream_video(args.video, args.api, args.fps, args.loop)
+    if args.width < 640 or args.width > 3840:
+        parser.error("--width harus antara 640 dan 3840")
+    stream_video(args.video, args.api, args.fps, args.loop, args.width)
 
 
 if __name__ == "__main__":

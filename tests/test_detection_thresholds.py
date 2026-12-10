@@ -77,6 +77,7 @@ class DetectionThresholdTests(unittest.TestCase):
         self.assertEqual(body["counts"], {"person": 1, "smoke": 1, "cigarette": 1})
         self.assertEqual(body["display_counts"], {"Cigarette": 1, "Person": 1, "Smoke": 1})
         self.assertEqual(fake_model.predict_kwargs["conf"], 0.1)
+        self.assertEqual(fake_model.predict_kwargs["imgsz"], 640)
         self.assertFalse(fake_model.predict_kwargs["agnostic_nms"])
         self.assertTrue(body["annotated_image"])
 
