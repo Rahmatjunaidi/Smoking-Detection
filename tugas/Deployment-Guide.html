@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Deployment Guide — Smart Indoor Smoke Detection</title>
+<style>
+@page{size:A4;margin:19mm 22mm}
+*{box-sizing:border-box}body{margin:0;color:#000;font:12pt/1.5 Arial,Helvetica,sans-serif}h1,h2,h3,p{margin-top:0}h1{font-size:14pt;line-height:1.4;letter-spacing:0;margin-bottom:12pt;color:#000;text-align:center;text-transform:uppercase}h2{font-size:12pt;margin:15pt 0 7pt;padding:0;border:0;color:#000;font-weight:bold;break-after:avoid}h3{font-size:12pt;margin:10pt 0 4pt;color:#000;font-weight:bold;break-after:avoid}.cover{height:258mm;display:flex;flex-direction:column;align-items:center;text-align:center;justify-content:flex-start;padding-top:16mm;page-break-after:always;color:#000}.cover-title{max-width:165mm;margin:0 auto 10pt;font-size:14pt;line-height:1.4;font-weight:bold;text-transform:uppercase}.cover-subtitle{font-size:10pt;line-height:1.5;margin:0 auto}.cover-spacer{height:12mm;flex:0 0 12mm}.cover-logo{display:block;width:43mm;height:auto;object-fit:contain;margin:5mm auto 9mm}.cover-authors-label{font-weight:bold;margin:0 0 4pt}.cover-authors{width:125mm;margin:0 auto 12mm;border-collapse:collapse;font-size:10pt}.cover-authors td{border:0;padding:2pt 5pt;text-align:left}.cover-authors td:first-child{width:83mm}.cover-authors td:last-child{text-align:left;width:42mm}.cover-institution{margin-top:auto;font-size:14pt;line-height:1.5;font-weight:bold;text-transform:uppercase}.cover-year{margin:2pt 0 0;font-size:14pt;font-weight:bold}.note{padding:7pt 9pt;border:1px solid #000;margin:8pt 0 10pt;break-inside:avoid}.warning,.success{background:#fff;color:#000}p{margin-bottom:7pt}ul,ol{margin:4pt 0 9pt;padding-left:20pt}li{margin:2.5pt 0}code,pre{font-family:Consolas,'Courier New',monospace}code{font-size:9pt;color:#000;background:transparent;padding:0;border-radius:0}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#111827;color:#e5edf8;border:0;padding:9pt 11pt;border-radius:4pt;font-size:9pt;line-height:1.45;margin:5pt 0 9pt;break-inside:avoid}table{width:100%;border-collapse:collapse;margin:7pt 0 10pt;font-size:10pt;color:#000}th{text-align:left;background:#fff;color:#000;font-weight:bold}th,td{padding:5pt 6pt;border:1px solid #000;vertical-align:top}tr{break-inside:avoid}.small{font-size:9pt;color:#000}.toc{background:#fff;border:1px solid #000;padding:8pt 10pt;margin:10pt 0}.toc ol{columns:2;margin-bottom:0}.pagebreak{break-before:page}.step{display:flex;gap:8pt;align-items:flex-start}.step b{color:#000;min-width:16pt}.checklist li{list-style-type:"☐  ";padding-left:3pt}.footer-note{display:none}
+</style>
+</head>
+<body>
+<section class="cover">
+  <p class="cover-title">PANDUAN DEPLOYMENT SISTEM DETEKSI AKTIVITAS MEROKOK DI DALAM RUANGAN BERBASIS DEEP LEARNING</p>
+  <p class="cover-subtitle">Dokumen Deployment<br>Mata Kuliah: Deep Learning Projects for Industry</p>
+  <div class="cover-spacer"></div>
+  <img class="cover-logo" src="cover-logo.png" alt="Logo Universitas Pembangunan Jaya">
+  <p class="cover-authors-label">Disusun oleh:</p>
+  <table class="cover-authors"><tbody>
+    <tr><td>Rais Fadillah Hasani</td><td>2023071043</td></tr>
+    <tr><td>Dariel Muhammad</td><td>2023071048</td></tr>
+    <tr><td>Jehan Fadillah</td><td>2023071052</td></tr>
+    <tr><td>Sultan Arrafi</td><td>2023071060</td></tr>
+    <tr><td>Rahmat Junaidi Nasution</td><td>2023071067</td></tr>
+    <tr><td>Bintang Ahmad Damiri</td><td>2023071073</td></tr>
+  </tbody></table>
+  <div class="cover-institution">PROGRAM STUDI INFORMATIKA<br>FAKULTAS TEKNOLOGI DAN DESAIN<br>UNIVERSITAS PEMBANGUNAN JAYA<br>TANGERANG SELATAN</div>
+  <p class="cover-year">2026</p>
+</section>
+
+<h2>1. Ringkasan Sistem</h2>
+<p>Aplikasi terdiri dari backend FastAPI yang memuat model YOLO dan menyediakan API inferensi, serta frontend React yang dibangun menggunakan Vite. Frontend meminta izin kamera browser untuk mengambil frame dan mengirimkannya ke endpoint backend yang sama dengan analisis gambar.</p>
+<table><thead><tr><th>Komponen</th><th>Teknologi</th><th>Lokasi/port lokal</th></tr></thead><tbody>
+<tr><td>API dan inferensi</td><td>Python, FastAPI, Uvicorn, Ultralytics</td><td><code>backend/</code> · port 8000</td></tr>
+<tr><td>UI web</td><td>React 18, Vite 6</td><td><code>frontend/</code> · port 5173 (dev)</td></tr>
+<tr><td>Checkpoint aktif</td><td>YOLO .pt</td><td><code>backend/models/best.pt</code></td></tr>
+<tr><td>Endpoint health</td><td>HTTP GET</td><td><code>/api/health</code></td></tr>
+<tr><td>Endpoint prediksi</td><td>HTTP POST multipart image</td><td><code>/api/detect</code></td></tr>
+</tbody></table>
+<div class="note warning"><b>Batasan interpretasi:</b> model mendeteksi objek visual. Keberadaan person atau smoke bukan verifikasi langsung bahwa seseorang sedang merokok.</div>
+<div class="toc"><b>Isi panduan</b><ol><li>Prasyarat</li><li>Persiapan source dan model</li><li>Deployment lokal</li><li>Deployment production</li><li>Konfigurasi</li><li>Verifikasi</li><li>Troubleshooting</li><li>Checklist rilis</li></ol></div>
+
+<h2>2. Prasyarat</h2>
+<ul>
+<li>Windows 10/11, Linux, atau macOS 64-bit; koneksi internet saat instalasi dependency.</li>
+<li>Python 3.10 atau lebih baru; pip dan venv tersedia.</li>
+<li>Node.js 18 atau lebih baru dan npm.</li>
+<li>Ruang disk untuk dependency Python/Node dan checkpoint model.</li>
+<li>Perangkat kamera dan browser modern jika menggunakan live camera. Browser mensyaratkan <code>localhost</code> atau HTTPS untuk akses kamera.</li>
+</ul>
+<p>GPU NVIDIA bersifat opsional. Tanpa GPU, inferensi berjalan di CPU dan dapat memiliki latensi lebih tinggi.</p>
+
+<h2>3. Persiapan Source dan Model</h2>
+<ol>
+<li>Salin/checkout seluruh source project ke server deployment. Jangan deploy folder <code>node_modules</code> sebagai source; install ulang menggunakan lockfile.</li>
+<li>Pastikan checkpoint tersedia di <code>backend/models/best.pt</code>. Backend mengacu ke path ini saat startup.</li>
+<li>Pastikan model berisi pemetaan kelas yang diharapkan backend: <code>0=cigarette</code>, <code>1=person</code>, <code>2=smoke</code>. Startup akan gagal jika pemetaan tidak cocok.</li>
+<li>Jangan mengubah checkpoint atau melakukan training sebagai bagian dari deployment.</li>
+</ol>
+<pre>project-root/
+├── backend/
+│   ├── app.py
+│   ├── requirements.txt
+│   └── models/best.pt
+└── frontend/
+    ├── package.json
+    ├── package-lock.json
+    └── src/</pre>
+
+<h2>4. Deployment Lokal</h2>
+<h3>4.1 Siapkan backend</h3>
+<p>Buka terminal di root project:</p>
+<pre>python -m venv .venv
+# Windows PowerShell
+.venv\Scripts\Activate.ps1
+# macOS/Linux: source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r backend/requirements.txt</pre>
+<h3>4.2 Jalankan API</h3>
+<pre>python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000</pre>
+<p>Untuk development saja, hot reload dapat diaktifkan dengan menambahkan <code>--reload</code>. Jangan gunakan reload pada production.</p>
+<h3>4.3 Siapkan dan jalankan frontend</h3>
+<p>Buka terminal kedua:</p>
+<pre>cd frontend
+npm ci
+npm run dev -- --host 127.0.0.1</pre>
+<p>Buka URL Vite yang ditampilkan (umumnya <code>http://localhost:5173</code>). Jika API tidak berada di <code>http://localhost:8000</code>, buat <code>frontend/.env.local</code>:</p>
+<pre>VITE_API_URL=http://localhost:8000</pre>
+<p>Restart Vite setelah mengubah file environment.</p>
+
+<h2>5. Deployment Production Sederhana</h2>
+<h3>5.1 Build UI</h3>
+<pre>cd frontend
+npm ci
+npm run build</pre>
+<p>Hasil build statis berada di <code>frontend/dist/</code>. Sajikan isi folder tersebut menggunakan web server statis (mis. Nginx, Apache, object storage/CDN) dengan HTTPS. Jangan gunakan <code>vite --host</code> sebagai web server production.</p>
+<h3>5.2 Jalankan API sebagai service</h3>
+<p>Di server aplikasi, aktifkan virtual environment lalu jalankan Uvicorn tanpa reload. Contoh command:</p>
+<pre>python -m uvicorn backend.app:app --host 127.0.0.1 --port 8000 --workers 1</pre>
+<p>Gunakan process manager/service manager agar API hidup kembali setelah reboot atau crash. Mulai dengan satu worker karena setiap worker akan memuat salinan model sendiri ke memori. Letakkan reverse proxy di depan API untuk HTTPS, batas ukuran request, dan routing.</p>
+<h3>5.3 Hubungkan UI dengan API</h3>
+<p>Set nilai <code>VITE_API_URL</code> ke URL HTTPS API sebelum build frontend, misalnya:</p>
+<pre>VITE_API_URL=https://api.example.edu
+npm run build</pre>
+<p>Vite menyisipkan nilai environment saat build; mengubah environment setelah build tidak mengubah bundle yang sudah dibuat.</p>
+<h3>5.4 CORS dan kamera browser</h3>
+<div class="note warning">Konfigurasi backend saat ini hanya mengizinkan origin localhost port 5173. Untuk production, tambahkan origin HTTPS frontend yang sebenarnya ke <code>allow_origins</code> pada <code>backend/app.py</code>, lalu restart API. Jangan membuka CORS ke semua origin tanpa alasan.</div>
+<p>Live camera memerlukan secure context: gunakan HTTPS pada domain production. Izin kamera juga harus diberikan oleh pengguna pada browser.</p>
+
+<h2>6. Konfigurasi dan Batas Operasional</h2>
+<table><thead><tr><th>Pengaturan</th><th>Nilai saat ini</th><th>Catatan</th></tr></thead><tbody>
+<tr><td>URL API frontend</td><td><code>VITE_API_URL</code>, default localhost:8000</td><td>Disetel sebelum proses build.</td></tr>
+<tr><td>Ukuran upload maksimum</td><td>12 MiB</td><td>Backend menolak gambar lebih besar dengan HTTP 413.</td></tr>
+<tr><td>Format upload</td><td>JPEG/JPG dan PNG</td><td>Format lain ditolak dengan HTTP 415.</td></tr>
+<tr><td>Endpoint health</td><td><code>GET /api/health</code></td><td>Memeriksa model sudah termuat dan memaparkan kelas.</td></tr>
+<tr><td>Endpoint deteksi</td><td><code>POST /api/detect</code></td><td>Field multipart bernama <code>file</code>.</td></tr>
+<tr><td>Confidence per kelas</td><td>Bergantung implementasi backend yang dipasang</td><td>Pastikan konfigurasi final deployment sesuai versi source yang dirilis.</td></tr>
+</tbody></table>
+<p>Respons deteksi berisi jumlah per kelas, nama kelas, confidence, koordinat bounding box, waktu proses, dan gambar anotasi. Live camera mengirim frame JPEG berkala ke endpoint yang sama.</p>
+
+<h2>7. Verifikasi Setelah Deployment</h2>
+<ol>
+<li>Periksa API health:</li>
+</ol>
+<pre>curl http://localhost:8000/api/health</pre>
+<p>Respons yang diharapkan: HTTP 200, status <code>ok</code>, dan kelas <code>cigarette</code>, <code>person</code>, <code>smoke</code>.</p>
+<ol start="2">
+<li>Buka dokumentasi interaktif API di <code>http://localhost:8000/docs</code> (pada production, batasi akses sesuai kebijakan deployment).</li>
+<li>Buka frontend dan pastikan halaman dimuat tanpa error console/network.</li>
+<li>Uji upload satu gambar JPEG/PNG yang disetujui untuk pengujian; pastikan response memuat detections, counts, confidence, bounding box dan annotated image.</li>
+<li>Uji upload yang terlalu besar/format salah untuk memastikan validasi 413/415 bekerja.</li>
+<li>Uji live camera melalui HTTPS/localhost, setujui permission, pastikan frame diperbarui, dan tombol berhenti kamera menghentikan stream.</li>
+<li>Periksa log service untuk startup model, error inference, dan restart yang tidak diharapkan.</li>
+</ol>
+<div class="note success"><b>Health check lulus</b> bila aplikasi mengembalikan HTTP 200 dan status <code>ok</code> setelah model selesai dimuat.</div>
+
+<h2>8. Troubleshooting</h2>
+<table><thead><tr><th>Gejala</th><th>Penyebab umum</th><th>Penanganan</th></tr></thead><tbody>
+<tr><td>API tidak start / model tidak ditemukan</td><td>Checkpoint tidak ada di path backend.</td><td>Pastikan <code>backend/models/best.pt</code> ikut terdeploy dan dapat dibaca service user.</td></tr>
+<tr><td>Startup gagal pada pemetaan kelas</td><td>Checkpoint memiliki urutan/nama kelas berbeda.</td><td>Verifikasi metadata model; jangan mengubah mapping secara spekulatif.</td></tr>
+<tr><td>Frontend tidak dapat terhubung</td><td>URL API salah, API mati, CORS salah, atau mixed content HTTP/HTTPS.</td><td>Periksa <code>VITE_API_URL</code>, health endpoint, origin CORS, dan gunakan HTTPS.</td></tr>
+<tr><td>Kamera tidak tersedia</td><td>Browser tidak berada di secure context atau permission ditolak.</td><td>Gunakan localhost/HTTPS dan izinkan kamera melalui browser.</td></tr>
+<tr><td>HTTP 413</td><td>Gambar melebihi 12 MiB.</td><td>Kompres/ubah ukuran gambar; pertahankan batas konsisten di proxy dan API.</td></tr>
+<tr><td>HTTP 415</td><td>MIME bukan JPEG/PNG.</td><td>Kirim JPEG atau PNG.</td></tr>
+<tr><td>Inferensi lambat / kehabisan memori</td><td>CPU, RAM, model load ganda, atau beberapa worker memuat model masing-masing.</td><td>Awali dengan satu worker, pantau RAM/CPU, dan sediakan resource sesuai hasil uji.</td></tr>
+<tr><td>UI lama masih tampil setelah deploy</td><td>Cache browser/CDN menyajikan bundle lama.</td><td>Invalidate cache aset/HTML atau lakukan hard refresh; pastikan build dari source yang benar.</td></tr>
+</tbody></table>
+
+<h2>9. Checklist Rilis</h2>
+<ul class="checklist">
+<li>Checkpoint aktif tersedia dan checksum dicatat pada proses rilis.</li>
+<li>Backend dapat start dan <code>/api/health</code> mengembalikan status ok.</li>
+<li>Uji API deteksi berhasil menggunakan gambar uji yang disetujui.</li>
+<li>Frontend dibangun dengan URL API production yang benar.</li>
+<li>CORS hanya mengizinkan origin frontend yang digunakan.</li>
+<li>HTTPS aktif untuk frontend dan API; live camera berfungsi.</li>
+<li>Service restart policy, log, backup source/model, dan prosedur rollback tersedia.</li>
+<li>Resource server mencukupi berdasarkan pengukuran inferensi dan beban aktual.</li>
+</ul>
+</body>
+</html>
